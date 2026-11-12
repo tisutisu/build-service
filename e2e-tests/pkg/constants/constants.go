@@ -66,7 +66,18 @@ const (
 	ImageRepositoryFinalizerName     = "konflux-ci.dev/image-repository"
 	ComponentNamespacePullSecretName = "components-namespace-pull"
 
+	PaCPullRequestBranchPrefix = "konflux"
+
 	SampleTestRepoName = "testrepo"
+
+	TestDockerFilePath = "docker/Dockerfile"
+
+	// Single version test details
+	SampleAppTestRepoName   = "multi-version-sample-app"
+	SampleAppTestRivision   = "default"
+	SampleAppTestContextDir = "go-app"
+	SampleAppSecondRevision = "main"
+	SampleAppThirdRevision  = "development"
 
 	// PipleineRun related constants
 	PipelineRunPollingInterval = 20 * time.Second

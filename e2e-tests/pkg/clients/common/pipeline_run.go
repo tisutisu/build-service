@@ -15,8 +15,8 @@ import (
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// Method to get a component pipelinerun using label selector
-func (s *SuiteController) GetComponentPipelineRun(componentName, namespace, pipelineType, eventType, sha string) (*pipeline.PipelineRun, error) {
+// Method to get a component pipelinerun using label selector and target branch annotation
+func (s *SuiteController) GetComponentPipelineRun(componentName, namespace, pipelineType, eventType, sha, targetBranch string) (*pipeline.PipelineRun, error) {
 	pipelineRunLabels := map[string]string{"build.konflux-ci.dev/component": componentName}
 	if pipelineType != "" {
 		pipelineRunLabels["pipelines.konflux-ci.dev/type"] = pipelineType
@@ -32,23 +32,32 @@ func (s *SuiteController) GetComponentPipelineRun(componentName, namespace, pipe
 	if err != nil {
 		return nil, fmt.Errorf("error listing pipelineruns in %s namespace: %v", namespace, err)
 	}
-	if len(list.Items) == 1 {
-		return &list.Items[0], nil
+
+	pipelineRuns := make([]pipeline.PipelineRun, 0, len(list.Items))
+	for _, pr := range list.Items {
+		if targetBranch != "" && pr.GetAnnotations()["build.konflux-ci.dev/target_branch"] != targetBranch {
+			continue
+		}
+		pipelineRuns = append(pipelineRuns, pr)
 	}
-	if len(list.Items) > 1 {
+
+	if len(pipelineRuns) == 1 {
+		return &pipelineRuns[0], nil
+	}
+	if len(pipelineRuns) > 1 {
 		return nil, fmt.Errorf("more than one pipelinerun found for component %s", componentName)
 	}
 	return nil, fmt.Errorf("no pipelinerun found for component %s", componentName)
 }
 
 // WaitForComponentPipelineToBeFinished waits for a given component PipelineRun to be finished
-func (s *SuiteController) WaitForComponentPipelineToBeFinished(component *applicationApi.Component, pipelineType, eventType, sha string) error {
+func (s *SuiteController) WaitForComponentPipelineToBeFinished(component *applicationApi.Component, pipelineType, eventType, sha, targetBranch string) error {
 	pr := &pipeline.PipelineRun{}
 
 	const pipelineCompletionTimeout = 30 * time.Minute
 
 	err := wait.PollUntilContextTimeout(context.Background(), constants.PipelineRunPollingInterval, pipelineCompletionTimeout, true, func(ctx context.Context) (done bool, err error) {
-		pr, err = s.GetComponentPipelineRun(component.GetName(), component.GetNamespace(), pipelineType, eventType, sha)
+		pr, err = s.GetComponentPipelineRun(component.GetName(), component.GetNamespace(), pipelineType, eventType, sha, targetBranch)
 
 		if err != nil {
 			ginkgo.GinkgoWriter.Printf("failed to get pipelinerun for the Component %s/%s\n", component.GetNamespace(), component.GetName())
